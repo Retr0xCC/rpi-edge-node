@@ -187,11 +187,17 @@ Because the Raspberry Pi operates as a multi-homed gateway (`eth0`, `tun0`, `awg
   -A ufw6-before-forward -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
   ```
 
-### 4.5. Proton VPN Outbound Topology & Failover
-- **Hierarchical Outbounds:** When Proton accounts are loaded via [`vault_proton.yml`](ansible/roles/singbox/vars/vault_proton.yml):
+### 4.5. `sing-box-lx 1.15`, WARP Endpoints & Proton VPN Failover
+- **`sing-box-lx 1.15` requirements:**
+  - `proxy-warp` and `direct-warp` live under `endpoints` as `type: "masque-client"` (not legacy outbounds) using address lists, default MTU `1300`, automatic `h3` → `h2` fallback, and `lx.masque.receive_queue: 512`. `proxy-warp` references `vault_singbox_warp_proxy_ip` and `proxy_ipv6`.
+  - `tun-in` enables `tun.multi_queue`; deprecated `tun.stack` and WireGuard `peers.allowed_ips` must not be reintroduced.
+  - DNS `match_response` rules use `action: "respond"`.
+  - `ntc.party` and `geosite-spotify` use separate routing rules.
+  - `update-sing-box-lx.sh.j2` tracks `>= 1.15` releases with config validation (`--skip-check` supported for inspection).
+- **Hierarchical Proton Outbounds:** When Proton accounts are loaded via [`vault_proton.yml`](ansible/roles/singbox/vars/vault_proton.yml):
   1. Each WireGuard endpoint is declared in `endpoints` with `detour: "proxy"` (routed via main proxy to bypass ISP SNI/protocol blocking).
   2. Per-account failover groups (`urltest`) maintain 1 active node per Proton account (`<account>`) with responsive health-check and anti-flapping parameters (`url: "https://www.gstatic.com/generate_204"`, `interval: "1m"`, `tolerance: 50`, `idle_timeout: "30m"`, `interrupt_exist_connections: true`).
-  3. Specific routes target dedicated account groups directly (e.g. Google traffic routes to `account1`). The legacy top-level round-robin balancer `proton-balance-nl` is omitted.
+  3. Specific routes target dedicated account groups directly (e.g. Google/Gemini/YouTube traffic routes to `account1` / `account-usa`). The legacy top-level round-robin balancer `proton-balance-nl` is omitted.
 - **Graceful Fallback:** If `singbox_proton_accounts` is empty or missing, targeted rules fallback to `proxy` directly. Legacy `smart` DoT DNS is deprecated and removed.
 
 ---

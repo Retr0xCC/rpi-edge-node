@@ -1,0 +1,61 @@
+name: CI (Ansible & Go Checks)
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ansible-lint:
+    name: Ansible lint & syntax check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install ansible-core, ansible-lint, and collections
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install ansible-core ansible-lint
+          ansible-galaxy collection install community.general
+
+      - name: Prepare non-secret example vault files for CI
+        run: |
+          [ -f ansible/group_vars/all/vault.yml ] || cp ansible/group_vars/all/vault.example.yml ansible/group_vars/all/vault.yml
+          [ -f ansible/roles/singbox/vars/vault_proton.yml ] || cp ansible/roles/singbox/vars/vault_proton.example.yml ansible/roles/singbox/vars/vault_proton.yml
+          [ -f ansible/inventory.ini ] || printf '[gateway]\nrpi-node ansible_host=192.0.2.10 ansible_user=dietpi\n' > ansible/inventory.ini
+          printf 'ci-placeholder\n' > ansible/.vault_pass
+
+      - name: Run ansible-playbook syntax check
+        working-directory: ansible
+        run: ansible-playbook -i inventory.ini site.yml --syntax-check
+
+      - name: Run ansible-lint (production profile)
+        run: ansible-lint ansible/site.yml
+
+  proton-parser-tests:
+    name: Go tests (tools/proton-parser)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+          cache-dependency-path: tools/proton-parser/go.sum
+
+      - name: Install ansible-core (used by TestEncryptFile)
+        run: python3 -m pip install ansible-core
+
+      - name: Run go test
+        working-directory: tools/proton-parser
+        run: go test -v ./...
