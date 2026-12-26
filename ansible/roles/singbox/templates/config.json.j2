@@ -48,7 +48,9 @@
       },
       {
         "rule_set": [
+          "geosite-youtube",
           "geosite-google",
+          "geosite-python",
           "geosite-ru-bundle",
           "geosite-spotify",
           "geosite-roblox",
@@ -68,7 +70,7 @@
           "geoip-telegram",
           "geoip-rknasnblock"
         ],
-        "server": "remote"
+        "action": "respond"
       }
     ],
     "strategy": "prefer_ipv4",
@@ -96,7 +98,7 @@
         "fd00::/8",
         "fe80::/10"
       ],
-      "stack": "system"
+      "multi_queue": true
     },
     {
       "type": "direct",
@@ -105,10 +107,9 @@
       "listen_port": 53
     }
   ],
-{% if has_proton %}
   "endpoints": [
+{% if has_proton %}
 {% for acc in _proton %}
-{% set acc_loop = loop %}
 {% for node in acc.nodes %}
     {
       "type": "wireguard",
@@ -121,20 +122,51 @@
         {
           "address": "{{ node.server }}",
           "port": {{ node.server_port }},
-          "public_key": "{{ node.peer_public_key }}",
-          "allowed_ips": [
-            "0.0.0.0/0",
-            "::/0"
-          ]
+          "public_key": "{{ node.peer_public_key }}"
         }
       ],
       "mtu": {{ node.mtu | default(1280) }},
       "detour": "proxy"
-    }{{ "," if not (acc_loop.last and loop.last) }}
+    },
 {% endfor %}
 {% endfor %}
-  ],
 {% endif %}
+    {
+      "type": "masque-client",
+      "tag": "proxy-warp",
+      "server": "{{ vault_singbox_warp_endpoint_ip }}",
+      "server_port": 443,
+      "profile": "cloudflare",
+      "tls": {
+        "enabled": true,
+        "server_name": "dl.google.com"
+      },
+      "private_key": "{{ vault_singbox_warp_proxy_privkey }}",
+      "public_key": "{{ vault_singbox_warp_proxy_pubkey }}",
+      "address": [
+        "{{ vault_singbox_warp_proxy_ip }}",
+        "{{ vault_singbox_warp_proxy_ipv6 }}"
+      ],
+      "detour": "proxy"
+    },
+    {
+      "type": "masque-client",
+      "tag": "direct-warp",
+      "server": "{{ vault_singbox_warp_endpoint_ip }}",
+      "server_port": 443,
+      "profile": "cloudflare",
+      "tls": {
+        "enabled": true,
+        "server_name": "dl.google.com"
+      },
+      "private_key": "{{ vault_singbox_warp_direct_privkey }}",
+      "public_key": "{{ vault_singbox_warp_direct_pubkey }}",
+      "address": [
+        "{{ vault_singbox_warp_direct_ip }}",
+        "{{ vault_singbox_warp_direct_ipv6 }}"
+      ]
+    }
+  ],
   "outbounds": [
     {
       "type": "hysteria2",
@@ -153,41 +185,6 @@
         "server_name": "{{ vault_singbox_hy2_server_name }}",
         "alpn": "h3"
       }
-    },
-    {
-      "type": "masque",
-      "tag": "proxy-warp",
-      "server": "{{ vault_singbox_warp_endpoint_ip }}",
-      "server_port": 443,
-      "profile": "cloudflare",
-      "vhttp": "h3",
-      "tls": {
-        "enabled": true,
-        "server_name": "dl.google.com"
-      },
-      "private_key": "{{ vault_singbox_warp_proxy_privkey }}",
-      "public_key": "{{ vault_singbox_warp_proxy_pubkey }}",
-      "ip": "{{ vault_singbox_warp_direct_ip }}",
-      "ipv6": "{{ vault_singbox_warp_direct_ipv6 }}",
-      "mtu": 1280,
-      "detour": "proxy"
-    },
-    {
-      "type": "masque",
-      "tag": "direct-warp",
-      "server": "{{ vault_singbox_warp_endpoint_ip }}",
-      "server_port": 443,
-      "profile": "cloudflare",
-      "vhttp": "h3",
-      "tls": {
-        "enabled": true,
-        "server_name": "dl.google.com"
-      },
-      "private_key": "{{ vault_singbox_warp_direct_privkey }}",
-      "public_key": "{{ vault_singbox_warp_direct_pubkey }}",
-      "ip": "{{ vault_singbox_warp_direct_ip }}",
-      "ipv6": "{{ vault_singbox_warp_direct_ipv6 }}",
-      "mtu": 1280
     },
 {% if has_proton %}
 {# --- Account-level Failover Groups (1 active peer per account) --- #}
@@ -238,23 +235,27 @@
       },
       {
         "domain_suffix": "ntc.party",
+        "outbound": "direct-warp"
+      },
+      {
         "rule_set": "geosite-spotify",
         "outbound": "direct-warp"
+      },
+      {
+        "rule_set": "geosite-youtube",
+        "outbound": "proxy-warp"
       },
       {
         "rule_set": [
           "geosite-google",
           "geoip-google"
         ],
-        "outbound": "account-nl1"
-      },
-      {
-        "domain_suffix": "ghcr.io",
         "outbound": "account-usa"
       },
       {
         "rule_set": [
           "geosite-ru-bundle",
+          "geosite-python",
           "geosite-roblox",
           "geoip-roblox",
           "geosite-telegram",
@@ -301,9 +302,21 @@
       },
       {
         "type": "remote",
+        "tag": "geosite-youtube",
+        "format": "binary",
+        "url": "https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/sing/geo/geosite/youtube.srs"
+      },
+      {
+        "type": "remote",
         "tag": "geosite-spotify",
         "format": "binary",
         "url": "https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/sing/geo/geosite/spotify.srs"
+      },
+      {
+        "type": "remote",
+        "tag": "geosite-python",
+        "format": "binary",
+        "url": "https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/sing/geo/geosite/python.srs"
       },
       {
         "type": "remote",
@@ -330,6 +343,11 @@
         "url": "https://github.com/MetaCubeX/meta-rules-dat/raw/refs/heads/sing/geo/geoip/telegram.srs"
       }
     ]
+  },
+  "lx": {
+    "masque": {
+      "receive_queue": 512
+    }
   },
   "experimental": {
     "cache_file": {

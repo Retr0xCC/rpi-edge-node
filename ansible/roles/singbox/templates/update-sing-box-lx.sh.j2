@@ -9,36 +9,72 @@ set -euo pipefail
 
 echo "==> [sing-box-lx] Checking for upstream releases on GitHub..."
 
-# Fetch latest release data from GitHub API
-RELEASE_METADATA=$(curl -sSL -H "Accept: application/vnd.github+json" https://api.github.com/repos/Leadaxe/sing-box-lx/releases/latest || true)
+SKIP_CHECK=false
+if [ "${1:-}" = "--skip-check" ]; then
+  SKIP_CHECK=true
+fi
 
-if [ -z "${RELEASE_METADATA}" ]; then
+# Fetch recent releases from GitHub API (tracks sing-box-lx >= 1.15, including pre-releases)
+RELEASES_METADATA=$(curl -sSL -H "Accept: application/vnd.github+json" "https://api.github.com/repos/Leadaxe/sing-box-lx/releases?per_page=30" || true)
+
+if [ -z "${RELEASES_METADATA}" ]; then
   echo "==> [sing-box-lx] Warning: Failed to reach GitHub API. Skipping update."
   exit 0
 fi
 
-# Parse tag name and ARM64 asset download URL using built-in python3
-LATEST_TAG=$(echo "${RELEASE_METADATA}" | python3 -c '
-import sys, json
+# Select the newest non-draft release >= 1.15 with a linux-arm64.tar.gz asset.
+# Prefers stable over pre-release for the same base version, and prevents downgrading to 1.14.x.
+PARSED_RELEASE=$(echo "${RELEASES_METADATA}" | python3 -c '
+import sys, json, re
+
 try:
-    data = json.load(sys.stdin)
-    print(data.get("tag_name", ""))
+    releases = json.load(sys.stdin)
 except Exception:
-    pass
+    sys.exit(0)
+
+if not isinstance(releases, list):
+    sys.exit(0)
+
+tag_re = re.compile(r"^v(\d+)\.(\d+)\.(\d+)-lx\.(\d+)(?:-rc\.(\d+))?$")
+candidates = []
+
+for r in releases:
+    if r.get("draft"):
+        continue
+    tag = r.get("tag_name", "")
+    m = tag_re.match(tag)
+    if not m:
+        continue
+    major, minor, patch, lx_num, rc_num = (
+        int(m.group(1)),
+        int(m.group(2)),
+        int(m.group(3)),
+        int(m.group(4)),
+        int(m.group(5)) if m.group(5) is not None else None,
+    )
+    if (major, minor) < (1, 15):
+        continue
+    assets = r.get("assets", [])
+    url = next(
+        (a["browser_download_url"] for a in assets if a.get("name", "").endswith("linux-arm64.tar.gz")),
+        "",
+    )
+    if not url:
+        continue
+    is_stable = 1 if (not r.get("prerelease") and rc_num is None) else 0
+    sort_key = (major, minor, patch, is_stable, lx_num, rc_num if rc_num is not None else -1)
+    candidates.append((sort_key, tag, url))
+
+if candidates:
+    _, best_tag, best_url = max(candidates, key=lambda item: item[0])
+    print(f"{best_tag}\n{best_url}")
 ')
 
-DOWNLOAD_URL=$(echo "${RELEASE_METADATA}" | python3 -c '
-import sys, json
-try:
-    data = json.load(sys.stdin)
-    assets = data.get("assets", [])
-    print(next((a["browser_download_url"] for a in assets if a["name"].endswith("linux-arm64.tar.gz")), ""))
-except Exception:
-    pass
-')
+LATEST_TAG=$(echo "${PARSED_RELEASE}" | sed -n '1p')
+DOWNLOAD_URL=$(echo "${PARSED_RELEASE}" | sed -n '2p')
 
 if [ -z "${LATEST_TAG}" ] || [ -z "${DOWNLOAD_URL}" ]; then
-  echo "==> [sing-box-lx] Warning: Could not parse release assets. Skipping."
+  echo "==> [sing-box-lx] Warning: Could not parse release assets for >= 1.15. Skipping."
   exit 0
 fi
 
@@ -58,6 +94,16 @@ trap 'rm -rf "${TMP_DIR}"' EXIT
 
 # Download and unpack new binary
 curl -sSL "${DOWNLOAD_URL}" | tar -xz -C "${TMP_DIR}" --strip-components=1
+
+# Validate existing configuration against the new binary before replacing
+if [ "${SKIP_CHECK}" = "false" ] && [ -f /etc/sing-box/config.json ]; then
+  if ! "${TMP_DIR}/sing-box" check -c /etc/sing-box/config.json; then
+    echo "==> [sing-box-lx] Error: New binary ${CLEAN_TAG} failed config validation. Aborting upgrade."
+    echo "==> [sing-box-lx] Hint: If migrating from 1.14 to 1.15, rerun with --skip-check and immediately deploy the 1.15 config."
+    exit 1
+  fi
+fi
+
 install -m 755 "${TMP_DIR}/sing-box" /usr/bin/sing-box
 
 # Restart systemd service if running
