@@ -23,7 +23,8 @@ rpi-edge-node/
 │       ├── singbox/     # конфиг sing-box-lx 1.15, сервис, автообновление
 │       ├── amneziawg/   # VPN-сервер awg0 в ядре
 │       ├── docker/      # среда контейнеров
-│       └── minecraft/   # сервер в контейнере и бэкапы
+│       ├── minecraft/   # сервер Fabric в контейнере и бэкапы
+│       └── pumpkin/     # стек Pumpkin MC + Outpost Auth (GHCR), PumpkinSkins и Restic-бэкапы
 └── tools/
     └── proton-parser/   # Go CLI: WireGuard .conf -> vault_proton.yml
 ```

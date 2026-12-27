@@ -22,6 +22,7 @@ Maintaining proxy and VPN clients separately on every laptop, phone, TV, and con
 - **DNS interception:** firewall `PREROUTING` rules capture transit port 53 traffic so clients with hardcoded DNS still resolve through `sing-box`.
 - **Remote access:** in-kernel AmneziaWG (`awg0`) provides obfuscated WireGuard access back to the home LAN.
 - **Safe NAS mounting:** SMB/CIFS shares automount on demand with `chattr +i` protection when offline.
+- **Minecraft server stack (`mc_stack`):** mutually exclusive switching between [Pumpkin MC](https://github.com/Pumpkin-MC/Pumpkin) (with [outpost-backend](https://github.com/Retr0xCC/outpost-backend) from GHCR and `PumpkinSkins` in Docker Compose) and Fabric, with automated Restic backups to NAS.
 - **Reproducible setup:** kernel parameters, firewall rules, services, and credentials are managed with Ansible and Ansible Vault.
 
 ## Quick Start

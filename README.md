@@ -22,6 +22,7 @@
 - **Перехват DNS:** правила UFW `PREROUTING` перенаправляют транзитный порт 53 в `sing-box`, даже если клиент использует зашитый DNS вроде `8.8.8.8`.
 - **Удалённый доступ:** AmneziaWG (`awg0`) обеспечивает защищённый доступ в домашнюю сеть с обфускацией WireGuard.
 - **Безопасное монтирование NAS:** SMB/CIFS-шары подключаются по требованию через `systemd-automount` с защитой точкой `chattr +i` при недоступности NAS.
+- **Игровой сервер Minecraft (`mc_stack`):** взаимоисключающее переключение между [Pumpkin MC](https://github.com/Pumpkin-MC/Pumpkin) (+ [outpost-backend](https://github.com/Retr0xCC/outpost-backend) из GHCR и `PumpkinSkins` в Docker Compose) и Fabric, с автоматическими Restic-бэкапами на NAS.
 - **Воспроизводимый деплой:** параметры ядра, файрвол, сервисы и секреты управляются через Ansible и Ansible Vault.
 
 ## Быстрый старт

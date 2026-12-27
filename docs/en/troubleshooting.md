@@ -23,6 +23,14 @@ curl -I https://www.google.com
 
 # 5. Network storage automount
 ls -la /storage/nas
+
+# 6. Pumpkin MC + Outpost Auth stack (when mc_stack: "pumpkin")
+docker ps
+curl -s http://127.0.0.1:8585/healthz
+ss -tulpn | grep -E '25565|19132|8585'
+docker logs --tail 30 outpost-auth
+docker logs --tail 50 pumpkin-server
+systemctl status pumpkin-backup.timer
 ```
 
 ## Security Notes

@@ -3,11 +3,12 @@
 > [!IMPORTANT]
 > **Agent Communication Language / Язык общения агента:**
 > - **User Dialogue & Interaction:** Always conduct dialogue, reply to user prompts, explain architectural decisions, and provide instructions in **Russian** (`ru-RU`).
-> - **Code & Technical Artifacts:** All code, variables, configuration keys, file contents, YAML comments, documentation, and Git commit messages must strictly remain in **English**.
+> - **User-Facing Documentation (Bilingual, Russian-First):** Root `README.md` and `docs/*.md` are in **Russian** (primary audience), mirrored in English under `docs/en/`.
+> - **Code & Technical Artifacts:** All code, variables, configuration keys, YAML comments, internal engineering docs, and Git commit messages must strictly remain in **English**.
 
 > **Target Node:** Raspberry Pi 4B (DietPi OS / Debian GNU/Linux Bookworm, ARM64)  
 > **Repository:** [`rpi-edge-node`](.)  
-> **Primary Role:** Edge Gateway, Smart Transparent Proxy ([`sing-box`](ansible/roles/singbox)), WireGuard/AmneziaWG Endpoint ([`amneziawg`](ansible/roles/amneziawg)), Local DNS Resolver (Port 53), Stateful Firewall ([UFW](ansible/roles/base)), and Containerized Services ([`docker`](ansible/roles/docker), [`minecraft`](ansible/roles/minecraft)).
+> **Primary Role:** Edge Gateway, Smart Transparent Proxy ([`sing-box`](ansible/roles/singbox)), WireGuard/AmneziaWG Endpoint ([`amneziawg`](ansible/roles/amneziawg)), Local DNS Resolver (Port 53), Stateful Firewall ([UFW](ansible/roles/base)), and Containerized Services ([`docker`](ansible/roles/docker), [`minecraft`](ansible/roles/minecraft), [`pumpkin`](ansible/roles/pumpkin)).
 
 ---
 
@@ -19,7 +20,7 @@ The node is a dedicated Raspberry Pi 4B running **DietPi** (minimal Debian Bookw
 - **VPN ingress/egress gateway** via kernel-level AmneziaWG (`awg0` interface).
 - **Centralized DNS routing** on port 53 (local DNS resolution and split-DNS for internal domains).
 - **Stateful firewalling and NAT masquerading** via UFW and iptables.
-- **Edge application hosting** (Minecraft server with automated SMB/CIFS backup mounts to NAS).
+- **Edge application hosting** (mutually exclusive Minecraft stack via `mc_stack`: Pumpkin MC + GHCR Outpost Auth + PumpkinSkins or Fabric, with automated Restic/SMB backups to NAS).
 
 ### 1.2. Network Boundaries & Topology
 - **Local Gateway Subnet (`eth0`):** `192.168.140.0/24`.
@@ -227,7 +228,8 @@ All commits must strictly adhere to the **Conventional Commits** specification i
 - `base` — system packages, sshd, zram swap, CIFS mounts, shell.
 - `ufw` — firewall rules, NAT masquerading, `before.rules`.
 - `ansible` — playbooks, inventory, linting configurations.
-- `minecraft` — game server configuration, environment files, backups.
+- `minecraft` — Fabric game server configuration, environment files, backups.
+- `pumpkin` — Pumpkin MC Docker Compose stack, GHCR Outpost Auth backend/WASM plugin, PumpkinSkins, and Restic backups.
 - `docker` — Docker daemon setup and container engine tasks.
 
 ### 5.3. Reference Commits from Project History
