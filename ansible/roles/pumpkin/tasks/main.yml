@@ -1,0 +1,246 @@
+---
+# --------------------------------------------------------------------
+# 1. Stack Selection Guard & Mutual Exclusion
+# --------------------------------------------------------------------
+- name: Validate configured Minecraft stack selector
+  ansible.builtin.assert:
+    that:
+      - mc_stack in ['fabric', 'pumpkin', 'none']
+    fail_msg: >-
+      mc_stack must be one of 'fabric', 'pumpkin', or 'none'
+      (got: {{ mc_stack | default('undefined') }})
+
+- name: Stop Pumpkin stack when inactive
+  ansible.builtin.include_tasks: stop.yml
+  when: mc_stack != 'pumpkin'
+
+- name: Stop Fabric stack before starting Pumpkin
+  ansible.builtin.include_role:
+    name: minecraft
+    tasks_from: stop.yml
+  when: mc_stack == 'pumpkin'
+
+# --------------------------------------------------------------------
+# 2. Pumpkin MC & Outpost Auth Deployment
+# --------------------------------------------------------------------
+- name: Deploy and start Pumpkin MC and Outpost Auth stack
+  when: mc_stack == 'pumpkin'
+  block:
+    # ------------------------------------------------------------------
+    # 2.1. Packages & Directories
+    # ------------------------------------------------------------------
+    - name: Ensure Restic and SQLite CLI packages are installed
+      ansible.builtin.apt:
+        name:
+          - restic
+          - sqlite3
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Ensure Pumpkin NAS backup destination directory exists
+      # Permissions on CIFS mounts are enforced by mount options;
+      # chmod fails with EPERM.
+      ansible.builtin.file:  # noqa: risky-file-permissions
+        path: "{{ pumpkin_backup_destination }}"
+        state: directory
+
+    - name: Ensure Pumpkin and Outpost Auth directories exist on eMMC
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: dietpi
+        group: dietpi
+        mode: '0775'
+      loop:
+        - "{{ pumpkin_service_dir }}"
+        - "{{ pumpkin_service_dir }}/bin"
+        - "{{ pumpkin_service_dir }}/restic-cache"
+        - "{{ pumpkin_data_dir }}"
+        - "{{ pumpkin_data_dir }}/plugins"
+        - "{{ pumpkin_data_dir }}/plugins/data"
+        - "{{ pumpkin_data_dir }}/plugins/data/outpost-auth"
+        - "{{ pumpkin_data_dir }}/plugins/data/PumpkinSkins"
+        - "{{ pumpkin_auth_dir }}"
+        - "{{ pumpkin_auth_dir }}/data"
+
+    # ------------------------------------------------------------------
+    # 2.2. Clean Up Legacy Bare-Metal Services (If Present)
+    # ------------------------------------------------------------------
+    - name: Check whether legacy bare-metal Pumpkin services exist
+      ansible.builtin.stat:
+        path: "/etc/systemd/system/{{ item }}"
+      loop:
+        - pumpkin.service
+        - outpost-auth.service
+      register: pumpkin_legacy_services
+
+    - name: Stop and disable legacy bare-metal Pumpkin services
+      ansible.builtin.systemd:
+        name: "{{ item.item }}"
+        state: stopped
+        enabled: false
+      loop: "{{ pumpkin_legacy_services.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.stat.exists
+
+    - name: Remove legacy bare-metal unit and binary files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/pumpkin.service
+        - /etc/systemd/system/outpost-auth.service
+        - "{{ pumpkin_service_dir }}/bin/pumpkin"
+        - "{{ pumpkin_service_dir }}/bin/outpost-auth"
+        - "{{ pumpkin_service_dir }}/.pumpkin-version"
+      notify: Reload systemd daemon
+
+    # ------------------------------------------------------------------
+    # 2.3. Configuration & Backup Templates
+    # ------------------------------------------------------------------
+    - name: Deploy Outpost Auth environment configuration
+      ansible.builtin.template:
+        src: outpost-auth.env.j2
+        dest: "{{ pumpkin_auth_dir }}/.env"
+        owner: dietpi
+        group: dietpi
+        mode: '0600'
+      diff: false  # Prevents bot token and internal secret in logs
+      notify: Recreate outpost-auth container
+
+    - name: Deploy Outpost Auth Pumpkin plugin configuration
+      ansible.builtin.template:
+        src: config.toml.j2
+        dest: "{{ pumpkin_data_dir }}/plugins/data/outpost-auth/config.toml"
+        owner: dietpi
+        group: dietpi
+        mode: '0600'
+      diff: false  # Prevents internal API secret from leaking into logs
+      notify: Restart pumpkin container
+
+    - name: Deploy Pumpkin server configuration
+      ansible.builtin.template:
+        src: pumpkin.toml.j2
+        dest: "{{ pumpkin_data_dir }}/pumpkin.toml"
+        owner: dietpi
+        group: dietpi
+        mode: '0640'
+      diff: false  # Prevents vault world seed and MOTD from leaking
+      notify: Restart pumpkin container
+
+    - name: Deploy Pumpkin and Outpost Auth Docker Compose file
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ pumpkin_service_dir }}/docker-compose.yml"
+        owner: dietpi
+        group: dietpi
+        mode: '0640'
+      notify: Restart pumpkin stack
+
+    - name: Deploy Pumpkin Restic backup environment file
+      ansible.builtin.template:
+        src: pumpkin-backup.env.j2
+        dest: "{{ pumpkin_service_dir }}/backup.env"
+        owner: dietpi
+        group: dietpi
+        mode: '0600'
+      diff: false  # Prevents Restic password from leaking into logs
+
+    - name: Deploy Pumpkin Restic backup script
+      ansible.builtin.template:
+        src: pumpkin-backup.sh.j2
+        dest: "{{ pumpkin_service_dir }}/bin/pumpkin-backup.sh"
+        owner: dietpi
+        group: dietpi
+        mode: '0750'
+
+    # ------------------------------------------------------------------
+    # 2.4. Pull GHCR Images & Deploy WASM Plugins
+    # ------------------------------------------------------------------
+    - name: Pull Pumpkin and Outpost Auth container images from GHCR
+      community.docker.docker_compose_v2_pull:
+        project_src: "{{ pumpkin_service_dir }}"
+        policy: always
+
+    - name: Extract Outpost Auth WASM plugin from GHCR image
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          img="{{ outpost_auth_image }}:{{ outpost_auth_image_tag }}"
+          cid="$(docker create "$img")"
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          docker cp \
+            "$cid:/opt/outpost/outpost_auth_pumpkin.wasm" \
+            /tmp/outpost_auth_pumpkin.wasm
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Install Outpost Auth WASM plugin for Pumpkin
+      ansible.builtin.copy:
+        src: /tmp/outpost_auth_pumpkin.wasm
+        dest: "{{ pumpkin_data_dir }}/plugins/outpost_auth_pumpkin.wasm"
+        remote_src: true
+        owner: dietpi
+        group: dietpi
+        mode: '0644'
+      notify: Restart pumpkin container
+
+    - name: Remove temporary staged Outpost Auth WASM plugin file
+      ansible.builtin.file:
+        path: /tmp/outpost_auth_pumpkin.wasm
+        state: absent
+      changed_when: false
+
+    - name: Download PumpkinSkins WASM plugin for offline-mode skins
+      ansible.builtin.get_url:
+        url: "{{ pumpkin_skins_url }}"
+        dest: "{{ pumpkin_data_dir }}/plugins/pumpkin_skins.wasm"
+        checksum: "{{ pumpkin_skins_checksum }}"
+        owner: dietpi
+        group: dietpi
+        mode: '0644'
+      when: pumpkin_skins_enabled | default(true) | bool
+      notify: Restart pumpkin container
+
+    - name: Remove PumpkinSkins WASM plugin when disabled
+      ansible.builtin.file:
+        path: "{{ pumpkin_data_dir }}/plugins/pumpkin_skins.wasm"
+        state: absent
+      when: not (pumpkin_skins_enabled | default(true) | bool)
+      notify: Restart pumpkin container
+
+    # ------------------------------------------------------------------
+    # 2.5. Docker Compose Stack & Backup Timer
+    # ------------------------------------------------------------------
+    - name: Deploy Pumpkin backup systemd service unit
+      ansible.builtin.template:
+        src: pumpkin-backup.service.j2
+        dest: /etc/systemd/system/pumpkin-backup.service
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Reload systemd daemon
+
+    - name: Deploy Pumpkin backup systemd timer unit
+      ansible.builtin.template:
+        src: pumpkin-backup.timer.j2
+        dest: /etc/systemd/system/pumpkin-backup.timer
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart pumpkin-backup timer
+
+    - name: Deploy and start Pumpkin and Outpost Auth containers
+      community.docker.docker_compose_v2:
+        project_src: "{{ pumpkin_service_dir }}"
+        state: present
+        remove_orphans: true
+
+    - name: Ensure Pumpkin Restic backup timer is enabled and started
+      ansible.builtin.systemd:
+        name: pumpkin-backup.timer
+        state: started
+        enabled: true
+        daemon_reload: true

@@ -1,0 +1,11 @@
+---
+- name: Check whether Minecraft Docker Compose project exists
+  ansible.builtin.stat:
+    path: "{{ mc_service_dir }}/docker-compose.yml"
+  register: minecraft_compose_file
+
+- name: Stop inactive Minecraft (Fabric) Docker Compose stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ mc_service_dir }}"
+    state: stopped
+  when: minecraft_compose_file.stat.exists

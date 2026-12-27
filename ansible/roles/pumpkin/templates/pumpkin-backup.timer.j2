@@ -1,0 +1,9 @@
+[Unit]
+Description=Run Pumpkin MC & Outpost Auth Restic Backup periodically
+
+[Timer]
+OnCalendar={{ pumpkin_backup_oncalendar }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

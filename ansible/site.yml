@@ -18,3 +18,6 @@
 
     - role: minecraft
       tags: [minecraft, apps]
+
+    - role: pumpkin
+      tags: [pumpkin, apps]

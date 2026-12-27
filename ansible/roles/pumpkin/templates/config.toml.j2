@@ -1,0 +1,19 @@
+# Outpost Auth plugin configuration for Pumpkin MC
+# Managed by Ansible (rpi-edge-node)
+
+backend_url = "http://{{ outpost_auth_listen_addr }}"
+internal_secret = "{{ vault_outpost_internal_api_secret }}"
+auth_timeout_secs = {{ outpost_auth_timeout_secs }}
+push_delay_secs = {{ outpost_auth_push_delay_secs }}
+enable_telegram_push = {{ outpost_auth_enable_telegram_push | lower }}
+max_auth_attempts = {{ outpost_auth_max_attempts }}
+enable_tab_group_tags = {{ outpost_auth_enable_tab_group_tags | default(true) | lower }}
+enable_chat_group_tags = {{ outpost_auth_enable_chat_group_tags | default(true) | lower }}
+enable_nametag_group_tags = {{ outpost_auth_enable_nametag_group_tags | default(true) | lower }}
+{% if outpost_auth_group_colors | default({}) | length > 0 %}
+
+[group_colors]
+{% for prefix, hex in outpost_auth_group_colors.items() %}
+"{{ prefix }}" = "{{ hex }}"
+{% endfor %}
+{% endif %}

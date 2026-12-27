@@ -1,0 +1,15 @@
+[Unit]
+Description=Pumpkin MC & Outpost Auth Restic Backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=dietpi
+Group=dietpi
+EnvironmentFile={{ pumpkin_service_dir }}/backup.env
+ExecStart={{ pumpkin_service_dir }}/bin/pumpkin-backup.sh
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true

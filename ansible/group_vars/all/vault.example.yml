@@ -68,7 +68,7 @@ vault_main_pc_ssh_private_key: |
 # RCON administration password
 vault_mc_rcon_password: "ChangeMeRconPassword"
 
-# Restic repository encryption password for automated backups
+# Restic repository encryption password for automated backups (shared by Fabric & Pumpkin)
 vault_mc_restic_password: "ChangeMeResticPassword"
 
 # World generation seed
@@ -78,6 +78,29 @@ vault_mc_seed: "123456789012345678"
 # yamllint disable rule:line-length
 vault_mc_motd: "\\u00a7aEdge Node Minecraft Server\\u00a7r"
 # yamllint enable rule:line-length
+
+# --------------------------------------------------------------------
+# Pumpkin MC & Outpost Auth Secrets
+# --------------------------------------------------------------------
+# Pumpkin Server MOTD (overrides vault_mc_motd; supports § color codes)
+# yamllint disable rule:line-length
+vault_pumpkin_motd: |-
+  §6§lOUTPOST §8· §fPrivate Vanilla SMP
+  §7Java & Bedrock §8| §7Вход через §b@outpost_bot
+# yamllint enable rule:line-length
+
+# Telegram Bot Token from @BotFather
+vault_outpost_telegram_bot_token: "123456789:EXAMPLE_BOT_TOKEN"
+
+# Shared secret between Go backend and Pumpkin WASM plugin (openssl rand -hex 24)
+vault_outpost_internal_api_secret: "ChangeMeStrongRandomSecretHex"
+
+# Telegram User IDs allowed to open /admin panel in the Outpost bot
+vault_outpost_admin_telegram_ids:
+  - 123456789
+
+# Public Minecraft server address shown in Outpost bot and polled via SLP
+vault_outpost_server_address: "play.example.com:25565"
 
 # --------------------------------------------------------------------
 # AmneziaWG Gateway (Keys, Peers & DPI Obfuscation Parameters)

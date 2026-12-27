@@ -1,0 +1,153 @@
+# Pumpkin MC Server Configuration for Raspberry Pi 4B (DietPi ARM64)
+# Managed by Ansible (rpi-edge-node)
+
+seed = "{{ vault_mc_seed }}"
+default_difficulty = "{{ pumpkin_difficulty }}"
+op_permission_level = 4
+allow_nether = true
+allow_end = true
+hardcore = false
+tps = 20.0
+default_gamemode = "Survival"
+force_gamemode = false
+scrub_ips = true
+use_favicon = true
+default_level_name = "world"
+allow_chat_reports = false
+white_list = false
+enforce_whitelist = false
+accepts_transfers = true
+allow_flight = false
+spawn_protection = 16
+status_contact_details = ""
+initial_enabled_packs = ["vanilla"]
+initial_disabled_packs = []
+
+[logging]
+enabled = true
+level = "info"
+threads = false
+thread_ids = false
+target = false
+color = false
+banner = true
+timestamp = true
+timestamp_format = "[hour]:[minute]:[second]"
+file = "latest.log"
+
+[world]
+lighting = "default"
+autosave_ticks = 6000
+chunk_io_threads = 0
+
+[world.chunk]
+type = "pump"
+
+[networking.lan_broadcast]
+enabled = false
+
+[networking.java]
+enabled = true
+address = "0.0.0.0:{{ pumpkin_java_port }}"
+encryption = true
+online_mode = true
+max_players = {{ pumpkin_max_players }}
+view_distance = {{ pumpkin_view_distance }}
+simulation_distance = {{ pumpkin_simulation_distance }}
+keep_alive_time = 15
+motd = "{{ (vault_pumpkin_motd | default(vault_mc_motd)) | trim | replace('\r', '') | replace('\n', '\\n') | replace('"', '\\"') }}"
+
+[networking.java.compression]
+enabled = true
+threshold = 256
+level = 4
+
+[networking.java.authentication]
+# Offline mode: students connect with any client (licensed or offline).
+# Access control is enforced server-side by the outpost-auth WASM plugin.
+enabled = false
+fallbacks = []
+profile_by_name_fallbacks = []
+profile_by_uuid_fallbacks = []
+connect_timeout = 5000
+read_timeout = 5000
+prevent_proxy_connections = false
+
+[networking.bedrock]
+enabled = {{ pumpkin_bedrock_enabled | lower }}
+online_mode = true
+max_players = {{ pumpkin_max_players }}
+view_distance = {{ pumpkin_view_distance }}
+simulation_distance = {{ pumpkin_simulation_distance }}
+motd = "{{ (vault_pumpkin_motd | default(vault_mc_motd)) | trim | replace('\r', '') | replace('\n', '\\n') | replace('"', '\\"') }}"
+username_prefix = ""
+replace_username_spaces = true
+chunk_caching = true
+
+[networking.bedrock.compression]
+enabled = true
+threshold = 256
+level = 4
+
+[networking.bedrock.authentication]
+enabled = true
+connect_timeout = 5000
+read_timeout = 5000
+
+[networking.bedrock.nethernet]
+enabled = {{ pumpkin_bedrock_enabled | lower }}
+address = "0.0.0.0:{{ pumpkin_bedrock_port }}"
+external_ip = ""
+identity_key = "nethernet-key.der"
+stun_servers = []
+
+[commands]
+use_console = true
+use_tty = false
+log_console = true
+broadcast_console_to_ops = true
+default_op_level = 0
+
+[pvp]
+enabled = true
+hurt_animation = true
+protect_creative = true
+knockback = true
+swing = true
+
+[player_data]
+save_player_data = true
+save_player_cron_interval = 300
+
+[plugins]
+enabled = true
+hot_reload = false
+ask_permission_confirmation = false
+allow_unsigned = true
+allowed_permissions = []
+blocked_permissions = []
+inherit_env = false
+loopback_only = false
+verify_signatures = false
+
+[plugins.overrides."outpost-auth"]
+enabled = true
+allow_unsigned = true
+max_memory_mb = 64
+allowed_permissions = ["fs.read.data", "fs.write.data", "http.outbound"]
+blocked_permissions = []
+loopback_only = true
+{% if pumpkin_skins_enabled | default(true) | bool %}
+
+[plugins.overrides."PumpkinSkins"]
+enabled = true
+allow_unsigned = true
+max_memory_mb = 128
+allowed_permissions = ["fs.read.data", "fs.write.data", "http.outbound"]
+blocked_permissions = []
+loopback_only = false
+{% endif %}
+
+[advancement]
+enabled = true
+save_advancements = true

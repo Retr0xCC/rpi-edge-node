@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Trigger systemd-automount on NAS share and verify it is actually mounted
+ls "{{ smb_mount_point }}" >/dev/null 2>&1 || true
+if ! mountpoint -q "{{ smb_mount_point }}"; then
+    echo "ERROR: NAS mount point {{ smb_mount_point }} is not mounted; aborting backup." >&2
+    exit 1
+fi
+
+mkdir -p "{{ pumpkin_backup_destination }}"
+
+# Initialize Restic repository if it does not exist yet
+if ! restic snapshots >/dev/null 2>&1; then
+    echo "Initializing new Restic repository at {{ pumpkin_backup_destination }}..."
+    restic init
+fi
+
+STAGE_DIR="/tmp/outpost-auth"
+rm -rf "${STAGE_DIR}"
+mkdir -p "${STAGE_DIR}"
+trap 'rm -rf "${STAGE_DIR}"' EXIT
+
+BACKUP_PATHS=()
+
+# Safe hot copy of SQLite WAL database
+if [ -f "{{ pumpkin_auth_dir }}/data/community.db" ]; then
+    sqlite3 "{{ pumpkin_auth_dir }}/data/community.db" ".timeout 5000" ".backup '${STAGE_DIR}/community.db'"
+    BACKUP_PATHS+=("${STAGE_DIR}/community.db")
+fi
+
+# Collect Pumpkin world, player data, Bedrock identity key, and configs
+for candidate in \
+    "{{ pumpkin_data_dir }}/world" \
+    "{{ pumpkin_data_dir }}/data" \
+    "{{ pumpkin_data_dir }}/pumpkin.toml" \
+    "{{ pumpkin_data_dir }}/nethernet-key.der" \
+    "{{ pumpkin_data_dir }}/plugins/data"
+do
+    if [ -e "${candidate}" ]; then
+        BACKUP_PATHS+=("${candidate}")
+    fi
+done
+
+if [ "{% raw %}${#BACKUP_PATHS[@]}{% endraw %}" -eq 0 ]; then
+    echo "WARNING: No Pumpkin data paths found to back up." >&2
+    exit 0
+fi
+
+restic backup \
+    --tag pumpkin \
+    --limit-upload "{{ pumpkin_backup_limit_upload }}" \
+    "${BACKUP_PATHS[@]}"
+
+restic forget \
+    --tag pumpkin \
+    --keep-last "{{ pumpkin_backup_keep_last }}" \
+    --prune

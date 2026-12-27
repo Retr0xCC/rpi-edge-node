@@ -16,7 +16,14 @@
 | `awg_listen_port` | `19302` | Inbound UDP port for AmneziaWG |
 | `awg_subnet_cidr` | `"10.9.9.1/24"` | Internal IPv4 subnet for VPN clients |
 | `awg_ipv6_subnet_cidr` | `"fd00:9:9::1/64"` | Internal IPv6 subnet for VPN clients |
-| `mc_service_dir` | `"/opt/minecraft"` | Base directory for containerized Minecraft server |
+| `mc_stack` | `"pumpkin"` | Active Minecraft stack (`"fabric"`, `"pumpkin"`, or `"none"` — mutually exclusive) |
+| `mc_service_dir` | `"/opt/minecraft"` | Base directory for containerized Minecraft (Fabric) server |
+| `pumpkin_service_dir` | `"/opt/pumpkin"` | Base directory for Pumpkin MC and Outpost Auth Docker Compose stack |
+| `pumpkin_backup_destination` | `"/storage/nas/backups/pumpkin"` | NAS Restic repository path for Pumpkin backups |
+| `pumpkin_image_tag` | `"0.3.1_26.4.1-26.70"` | Official `ghcr.io/pumpkin-mc/pumpkin` ARM64 Docker image tag |
+| `pumpkin_bedrock_enabled` | `true` | Enable Bedrock Edition support (`19132/udp`) |
+| `outpost_auth_image_tag` | `"latest"` | Multi-arch `ghcr.io/retr0xcc/outpost-backend` GHCR image tag (Go backend + WASM plugin) |
+| `outpost_auth_listen_addr` | `"127.0.0.1:8585"` | Loopback address for the internal Outpost Auth HTTP API |
 
 ## Encrypted Secrets (`ansible/group_vars/all/vault.yml`)
 
@@ -27,6 +34,11 @@ Copy from `ansible/group_vars/all/vault.example.yml` and encrypt with `ansible-v
 - `vault_singbox_hy2_server`, `vault_singbox_hy2_password`, `vault_singbox_hy2_obfs_password` — Hysteria 2 upstream settings.
 - `vault_singbox_warp_*` (including `vault_singbox_warp_proxy_ip` and `proxy_ipv6`) — Cloudflare MASQUE (WARP) endpoints.
 - `vault_awg_server_private_key`, `vault_awg_jmin`, `vault_awg_h1`… — AmneziaWG keys and obfuscation parameters.
+- `vault_mc_restic_password` — shared Restic repository password for Fabric (`/storage/nas/backups/mc`) and Pumpkin (`/storage/nas/backups/pumpkin`) backups.
+- `vault_pumpkin_motd` — dedicated Pumpkin server MOTD (falls back to `vault_mc_motd` if omitted).
+- `vault_outpost_telegram_bot_token`, `vault_outpost_internal_api_secret` — Telegram bot token and shared secret between Outpost Auth and the Pumpkin WASM plugin.
+- `vault_outpost_admin_telegram_ids` — list of Telegram user IDs allowed to open `/admin` in the Outpost bot.
+- `vault_outpost_server_address` — public Minecraft server address (`host:port`) shown to verified players in the bot and polled via SLP.
 
 To avoid typing the vault password on every run, store it in `ansible/.vault_pass` (git-ignored) and pass `--vault-password-file .vault_pass`.
 

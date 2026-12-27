@@ -1,0 +1,30 @@
+services:
+  outpost-auth:
+    image: {{ outpost_auth_image }}:{{ outpost_auth_image_tag }}
+    container_name: outpost-auth
+    user: "{{ mc_puid }}:{{ mc_pgid }}"
+    stop_grace_period: 15s
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 128m
+    env_file:
+      - ./auth/.env
+    environment:
+      TZ: "{{ system_timezone }}"
+    volumes:
+      - ./auth/data:/data
+
+  pumpkin:
+    image: {{ pumpkin_image }}:{{ pumpkin_image_tag }}
+    container_name: pumpkin-server
+    user: "{{ mc_puid }}:{{ mc_pgid }}"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - outpost-auth
+    environment:
+      TZ: "{{ system_timezone }}"
+      RUST_BACKTRACE: "1"
+    volumes:
+      - ./data:/pumpkin

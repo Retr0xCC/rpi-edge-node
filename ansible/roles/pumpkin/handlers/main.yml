@@ -1,0 +1,36 @@
+---
+- name: Reload systemd daemon
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Recreate outpost-auth container
+  community.docker.docker_compose_v2:
+    project_src: "{{ pumpkin_service_dir }}"
+    services:
+      - outpost-auth
+    state: present
+    recreate: always
+  when: mc_stack == 'pumpkin'
+
+- name: Restart pumpkin container
+  community.docker.docker_compose_v2:
+    project_src: "{{ pumpkin_service_dir }}"
+    services:
+      - pumpkin
+    state: restarted
+  when: mc_stack == 'pumpkin'
+
+- name: Restart pumpkin stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ pumpkin_service_dir }}"
+    state: present
+    recreate: always
+    remove_orphans: true
+  when: mc_stack == 'pumpkin'
+
+- name: Restart pumpkin-backup timer
+  ansible.builtin.systemd:
+    name: pumpkin-backup.timer
+    state: restarted
+    daemon_reload: true
+  when: mc_stack == 'pumpkin'

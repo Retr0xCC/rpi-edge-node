@@ -1,0 +1,30 @@
+---
+- name: Check whether Pumpkin Docker Compose project exists
+  ansible.builtin.stat:
+    path: "{{ pumpkin_service_dir }}/docker-compose.yml"
+  register: pumpkin_compose_file
+
+- name: Stop inactive Pumpkin Docker Compose stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ pumpkin_service_dir }}"
+    state: stopped
+  when: pumpkin_compose_file.stat.exists
+
+- name: Check installed Pumpkin systemd unit files
+  ansible.builtin.stat:
+    path: "/etc/systemd/system/{{ item }}"
+  loop:
+    - pumpkin-backup.timer
+    - pumpkin.service
+    - outpost-auth.service
+  register: pumpkin_unit_files
+
+- name: Stop and disable inactive Pumpkin systemd units
+  ansible.builtin.systemd:
+    name: "{{ item.item }}"
+    state: stopped
+    enabled: false
+  loop: "{{ pumpkin_unit_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stat.exists

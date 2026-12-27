@@ -75,6 +75,8 @@ base_packages:
   - python3-apt
   - bash-completion
   - dbus
+  - restic
+  - sqlite3
 
 # Firewall (UFW) General Rules
 ufw_enabled: true
@@ -108,7 +110,11 @@ ufw_allowed_rules:
     proto: "tcp"
     comment: "DNS server (LAN & AWG)"
 
-# Minecraft General Variables
+# Active Minecraft Server Stack ("fabric" | "pumpkin" | "none")
+# Only one stack runs at a time to stay within Raspberry Pi 4B 4 GB RAM and avoid port 25565 conflicts.
+mc_stack: "pumpkin"
+
+# Minecraft (Fabric / Docker) General Variables
 mc_service_dir: "/opt/minecraft"
 mc_data_dir: "/opt/minecraft/minecraft-data"
 mc_backup_destination: "/storage/nas/backups/mc"
@@ -117,6 +123,59 @@ iztg_mc_backup_version: "latest"
 mc_puid: 1000
 mc_pgid: 1000
 mc_rcon_port: 25575
+
+# Pumpkin MC & Outpost Auth Variables
+pumpkin_service_dir: "/opt/pumpkin"
+pumpkin_data_dir: "/opt/pumpkin/data"
+pumpkin_auth_dir: "/opt/pumpkin/auth"
+pumpkin_backup_destination: "/storage/nas/backups/pumpkin"
+
+# Official multi-arch Pumpkin Docker image (ubuntu:26.04 glibc 2.43 + Pumpkin 0.3.1+26.4.1-26.70)
+pumpkin_image: "ghcr.io/pumpkin-mc/pumpkin"
+pumpkin_image_tag: "0.3.1_26.4.1-26.70"
+
+# PumpkinSkins (SkinsRestorer WASM port for offline-mode skins: /skin, /skins)
+pumpkin_skins_enabled: true
+pumpkin_skins_version: "1.1.2"
+pumpkin_skins_url: >-
+  https://github.com/Kuroizawa/PumpkinSkins/releases/download/{{
+  pumpkin_skins_version }}/pumpkin_skins.wasm
+pumpkin_skins_checksum: >-
+  sha256:c0979bc6fb76ca53a849d96abf62bbc333314a73a1b4d4b5a3516d9bddb7534e
+
+# Official multi-arch Outpost Auth GHCR image (Go backend + WASM plugin)
+outpost_auth_image: "ghcr.io/retr0xcc/outpost-backend"
+outpost_auth_image_tag: "latest"
+
+# Outpost Auth Backend & Plugin Settings
+outpost_auth_listen_addr: "127.0.0.1:8585"
+outpost_auth_brand_name: "Outpost Gateway"
+outpost_auth_server_address: "play.example.com:25565"
+outpost_auth_status_poll_interval: "60s"
+outpost_auth_timeout_secs: 60
+outpost_auth_push_delay_secs: 1
+outpost_auth_enable_telegram_push: true
+outpost_auth_max_attempts: 5
+outpost_auth_enable_tab_group_tags: true
+outpost_auth_enable_chat_group_tags: true
+outpost_auth_enable_nametag_group_tags: true
+outpost_auth_group_colors: {}
+# Telegram user IDs with access to /admin panel in the Outpost bot
+outpost_auth_admin_telegram_ids: []
+
+# Pumpkin Gameplay & Performance Tuning (RPi 4B 2.0GHz / eMMC)
+pumpkin_java_port: 25565
+pumpkin_bedrock_enabled: true
+pumpkin_bedrock_port: 19132
+pumpkin_view_distance: 8
+pumpkin_simulation_distance: 5
+pumpkin_max_players: 20
+pumpkin_difficulty: "Hard"
+
+# Automated Restic Backup Schedule (matches Fabric mc-backup cadence & retention)
+pumpkin_backup_oncalendar: "*-*-* 00/2:00:00"
+pumpkin_backup_keep_last: 10
+pumpkin_backup_limit_upload: 1024
 
 # AmneziaWG Interface Defaults
 awg_interface_name: "awg0"
