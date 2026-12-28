@@ -18,7 +18,7 @@ white_list = false
 enforce_whitelist = false
 accepts_transfers = true
 allow_flight = false
-spawn_protection = 16
+spawn_protection = 0
 status_contact_details = ""
 initial_enabled_packs = ["vanilla"]
 initial_disabled_packs = []
@@ -50,7 +50,7 @@ enabled = false
 enabled = true
 address = "0.0.0.0:{{ pumpkin_java_port }}"
 encryption = true
-online_mode = true
+online_mode = false
 max_players = {{ pumpkin_max_players }}
 view_distance = {{ pumpkin_view_distance }}
 simulation_distance = {{ pumpkin_simulation_distance }}
@@ -75,7 +75,7 @@ prevent_proxy_connections = false
 
 [networking.bedrock]
 enabled = {{ pumpkin_bedrock_enabled | lower }}
-online_mode = true
+online_mode = false
 max_players = {{ pumpkin_max_players }}
 view_distance = {{ pumpkin_view_distance }}
 simulation_distance = {{ pumpkin_simulation_distance }}
@@ -90,7 +90,7 @@ threshold = 256
 level = 4
 
 [networking.bedrock.authentication]
-enabled = true
+enabled = false
 connect_timeout = 5000
 read_timeout = 5000
 
