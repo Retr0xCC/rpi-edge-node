@@ -16,3 +16,9 @@
 - name: Reload ufw
   community.general.ufw:
     state: reloaded
+
+- name: Reload systemd and restart getty@tty1
+  ansible.builtin.systemd:
+    name: getty@tty1
+    daemon_reload: true
+    state: restarted

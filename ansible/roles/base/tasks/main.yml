@@ -472,3 +472,22 @@
           address fd00::1
           netmask 64
     state: present
+
+# --------------------------------------------------------------------
+# 13. DietPi Console Autologin Cleanup
+# --------------------------------------------------------------------
+- name: Set DietPi autostart login user to dietpi
+  ansible.builtin.lineinfile:
+    path: /boot/dietpi.txt
+    regexp: '^#?AUTO_SETUP_AUTOSTART_LOGIN_USER='
+    line: 'AUTO_SETUP_AUTOSTART_LOGIN_USER=dietpi'
+    state: present
+
+- name: Remove stale DietPi autologin drop-in overrides
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/getty@tty1.service.d/dietpi-autologin.conf
+    - /etc/systemd/system/console-getty.service.d/dietpi-autologin.conf
+  notify: Reload systemd and restart getty@tty1
