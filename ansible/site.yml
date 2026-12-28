@@ -21,3 +21,6 @@
 
     - role: pumpkin
       tags: [pumpkin, apps]
+
+    - role: frps
+      tags: [frps, apps, network]

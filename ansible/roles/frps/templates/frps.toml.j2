@@ -1,0 +1,38 @@
+# frp server configuration (v{{ frps_version }})
+# Managed by Ansible (rpi-edge-node)
+
+bindAddr = "{{ frps_bind_addr }}"
+bindPort = {{ frps_bind_port }}
+proxyBindAddr = "{{ frps_proxy_bind_addr | default(frps_bind_addr) }}"
+{% if frps_udp_transport == 'quic' %}
+quicBindPort = {{ frps_udp_port | default(frps_bind_port) }}
+{% elif frps_udp_transport == 'kcp' %}
+kcpBindPort = {{ frps_udp_port | default(frps_bind_port) }}
+{% endif %}
+
+transport.tls.force = {{ frps_tls_force | bool | lower }}
+
+auth.method = "token"
+auth.token = "{{ frps_auth_token }}"
+{% if frps_auth_additional_scopes | default([]) | length > 0 %}
+auth.additionalScopes = [{{ frps_auth_additional_scopes | map('to_json') | join(', ') }}]
+{% endif %}
+
+log.to = "console"
+log.level = "{{ frps_log_level }}"
+log.disablePrintColor = true
+
+detailedErrorsToClient = false
+natholeAnalysisDataReserveHours = 168
+{% if frps_allow_ports | default([]) | length > 0 %}
+
+allowPorts = [
+{% for entry in frps_allow_ports %}
+{% if entry.single is defined %}
+  { single = {{ entry.single }} },
+{% else %}
+  { start = {{ entry.start }}, end = {{ entry.end }} },
+{% endif %}
+{% endfor %}
+]
+{% endif %}

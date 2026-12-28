@@ -100,6 +100,12 @@ ufw_allowed_rules:
   - port: "24454"
     proto: "udp"
     comment: "Minecraft Simple Voice Chat"
+  - port: "25566"
+    proto: "udp"
+    comment: "FRP server (QUIC tunnel)"
+  - port: "25566"
+    proto: "tcp"
+    comment: "FRP forwarded port (TCP)"
   - port: "8080"
     proto: "tcp"
     comment: "Web services (Nginx)"
@@ -193,3 +199,25 @@ singbox_proton_urltest_interval: "1m"
 singbox_proton_urltest_tolerance: 50
 singbox_proton_urltest_idle_timeout: "30m"
 singbox_proton_urltest_interrupt_exist_connections: true
+
+# FRP Server (frps) Settings
+# Split layout: frpc connects via QUIC on UDP 25566, freeing TCP 25566 for
+# direct Minecraft connections to host:25566 without extra router forwards.
+frps_enabled: true
+frps_version: "0.72.1"
+frps_archive_checksum: >-
+  sha256:3e871c34999cc25a20078fe3ccd3e58c6bdd339abe7a07320c5431cb08f0ce2d
+frps_bind_addr: "0.0.0.0"
+frps_proxy_bind_addr: "0.0.0.0"
+# Internal TCP control port (not exposed in UFW)
+frps_bind_port: 17000
+# UDP transport port exposed in UFW: "quic" | "kcp" | "none"
+frps_udp_transport: "quic"
+frps_udp_port: 25566
+frps_tls_force: true
+frps_log_level: "warn"
+# Keep empty for compatibility with frp GUI clients that do not expose additionalScopes
+frps_auth_additional_scopes: []
+frps_allow_ports:
+  - single: 25566
+frps_auth_token: "{{ vault_frps_auth_token }}"

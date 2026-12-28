@@ -1,0 +1,113 @@
+---
+# --------------------------------------------------------------------
+# 1. Disable & Stop Guard
+# --------------------------------------------------------------------
+- name: Stop and disable frps service when disabled
+  ansible.builtin.systemd:
+    name: frps
+    state: stopped
+    enabled: false
+  when: not (frps_enabled | default(true) | bool)
+  failed_when: false
+
+# --------------------------------------------------------------------
+# 2. Deploy frps Server
+# --------------------------------------------------------------------
+- name: Deploy and configure frps server
+  when: frps_enabled | default(true) | bool
+  block:
+    # ------------------------------------------------------------------
+    # 2.1. System Account & Directories
+    # ------------------------------------------------------------------
+    - name: Ensure frps system group exists
+      ansible.builtin.group:
+        name: frps
+        system: true
+        state: present
+
+    - name: Ensure frps system user exists
+      ansible.builtin.user:
+        name: frps
+        group: frps
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: false
+        state: present
+
+    - name: Ensure frps configuration directory exists
+      ansible.builtin.file:
+        path: /etc/frp
+        state: directory
+        owner: root
+        group: frps
+        mode: '0750'
+
+    # ------------------------------------------------------------------
+    # 2.2. Binary Download & Installation
+    # ------------------------------------------------------------------
+    - name: Check installed frps version
+      ansible.builtin.command: /usr/local/bin/frps --version
+      register: frps_installed_version
+      changed_when: false
+      failed_when: false
+
+    - name: Download and install frps release archive
+      when: frps_installed_version.rc != 0 or frps_version not in frps_installed_version.stdout
+      block:
+        - name: Download frp ARM64 release tarball
+          ansible.builtin.get_url:
+            url: >-
+              https://github.com/fatedier/frp/releases/download/v{{ frps_version }}/frp_{{
+              frps_version }}_linux_arm64.tar.gz
+            dest: "/tmp/frp_{{ frps_version }}_linux_arm64.tar.gz"
+            checksum: "{{ frps_archive_checksum }}"
+            mode: '0644'
+
+        - name: Extract frps binary from release archive
+          ansible.builtin.unarchive:
+            src: "/tmp/frp_{{ frps_version }}_linux_arm64.tar.gz"
+            dest: /usr/local/bin
+            remote_src: true
+            extra_opts:
+              - --strip-components=1
+              - "frp_{{ frps_version }}_linux_arm64/frps"
+            owner: root
+            group: root
+            mode: '0755'
+          notify: Restart frps service
+
+        - name: Remove temporary frp release tarball
+          ansible.builtin.file:
+            path: "/tmp/frp_{{ frps_version }}_linux_arm64.tar.gz"
+            state: absent
+
+    # ------------------------------------------------------------------
+    # 2.3. Configuration & Systemd Service
+    # ------------------------------------------------------------------
+    - name: Deploy frps configuration file
+      ansible.builtin.template:
+        src: frps.toml.j2
+        dest: /etc/frp/frps.toml
+        owner: root
+        group: frps
+        mode: '0640'
+      diff: false  # Prevents auth token from leaking into Ansible logs
+      notify: Restart frps service
+
+    - name: Deploy frps systemd service unit
+      ansible.builtin.template:
+        src: frps.service.j2
+        dest: /etc/systemd/system/frps.service
+        owner: root
+        group: root
+        mode: '0644'
+      notify:
+        - Reload systemd daemon
+        - Restart frps service
+
+    - name: Ensure frps service is enabled and started
+      ansible.builtin.systemd:
+        name: frps
+        state: started
+        enabled: true
+        daemon_reload: true
