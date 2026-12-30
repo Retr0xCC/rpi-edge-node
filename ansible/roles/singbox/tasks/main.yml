@@ -124,3 +124,16 @@
     state: started
     enabled: true
     daemon_reload: true
+
+# --------------------------------------------------------------------
+# 5. Sudoers Rule for Remote Restart
+# --------------------------------------------------------------------
+- name: Allow dietpi user to restart sing-box without password
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/dietpi-singbox
+    content: |
+      dietpi ALL=(root) NOPASSWD: /usr/bin/systemctl restart sing-box
+    owner: root
+    group: root
+    mode: '0440'
+    validate: '/usr/sbin/visudo -cf %s'
